@@ -146,6 +146,8 @@ button,.btn{min-height:44px}
 .cr-btn{background:#e3f1ee;border-color:#2f6f66;color:#245c54;transition:background .2s}
 .cr-btn:hover{background:#d2e9e4}
 .lcard .credit{margin-bottom:0}
+.pill.Off{background:#64748b22;color:#475569}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pill.Off{color:#cbd5e1}}
 </style>
 </head>
 <body>
@@ -190,7 +192,10 @@ const store = {
 let db = Object.assign({ settings: { lat: null, lng: null, radius: 100, ip: "", start: "09:00", adminHash: null, adminSalt: "" }, employees: [], records: [] }, store.get("att_db", {}));
 db.settings.officeName = db.settings.officeName || "Islami Bank Anandapur Bazar";
 db.settings.outletCode = db.settings.outletCode || "339/13";
-let session = null, view = "", editId = null, empEdit = null, presetEmp = null, presetDate = null;
+db.settings.weekend = db.settings.weekend || [5, 6];
+db.settings.holidays = db.settings.holidays || [];
+db.remarks = db.remarks || [];
+let session = null, view = "", editId = null, empEdit = null, presetEmp = null, presetDate = null, remarkEdit = null;
 
 const save = () => store.set("att_db", db);
 const rand = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -230,6 +235,34 @@ async function getIp() {
   finally { clearTimeout(t); }
 }
 
+function dayType(d) {
+  const h = (db.settings.holidays || []).find(x => x.date === d);
+  if (h) return { off: true, label: "Holiday", name: h.name };
+  if ((db.settings.weekend || []).includes(new Date(d + "T00:00:00").getDay())) return { off: true, label: "Weekend", name: "" };
+  return { off: false, label: "", name: "" };
+}
+function getRemark(empId, date) {
+  const r = (db.remarks || []).find(x => x.empId === empId && x.date === date);
+  return r ? r.text : "";
+}
+function setRemark(empId, date, text) {
+  db.remarks = (db.remarks || []).filter(x => !(x.empId === empId && x.date === date));
+  if (text) db.remarks.push({ empId, date, text });
+}
+const attended = st => st === "Present" || st === "Late";
+function paintRemark() {
+  const el = $("editor");
+  if (!el || !remarkEdit) return;
+  const emp = db.employees.find(x => x.id === remarkEdit.emp);
+  if (!emp) return;
+  el.innerHTML = `<div class="card"><h2>📝 Absence remark</h2>
+    <p class="muted small">${esc(emp.name)} · ${fmtDate(remarkEdit.date)}</p>
+    <label for="rText">Reason / remark</label>
+    <textarea id="rText" rows="3" placeholder="e.g. Sick leave, informed manager" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;resize:vertical">${esc(getRemark(emp.id, remarkEdit.date))}</textarea>
+    <div class="row" style="margin-top:12px"><button class="btn" data-act="save-remark">💾 Save remark</button><button class="btn sm danger" data-act="clear-remark">🗑️ Clear</button><button class="btn sm" data-act="cancel-remark">✖️ Cancel</button></div>
+  </div>`;
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 const recsOn = (date, empId) => db.records.filter(r => r.date === date && (!empId || r.empId === empId)).sort((a, b) => a.time.localeCompare(b.time));
 function summarize(date) {
   return db.employees.map(e => {
@@ -238,11 +271,11 @@ function summarize(date) {
     day.forEach(r => { if (r.type === "in") pend = r.time; else if (pend) { mins += toMin(r.time) - toMin(pend); pend = null; } });
     const ins = day.filter(r => r.type === "in"), outs = day.filter(r => r.type === "out");
     const firstIn = ins[0] ? ins[0].time : "", lastOut = outs.length ? outs[outs.length - 1].time : "";
-    const status = !firstIn ? "Absent" : firstIn > db.settings.start ? "Late" : "Present";
+    const status = !firstIn ? (dayType(date).off ? "Off" : "Absent") : firstIn > db.settings.start ? "Late" : "Present";
     return { id: e.id, name: e.name, active: e.active, firstIn, lastOut, hours: (mins / 60).toFixed(2), status };
   });
 }
-const pill = s => `<span class="pill ${s}">${({ Present: "✅", Late: "⏰", Absent: "❌" })[s] || ""} ${s}</span>`;
+const pill = s => `<span class="pill ${s}">${({ Present: "✅", Late: "⏰", Absent: "❌", Off: "🌴" })[s] || ""} ${s}</span>`;
 
 const TABS = {
   employee: [["home", "✅ Check in"], ["history", "📅 My history"], ["password", "🔒 Password"]],
@@ -268,7 +301,7 @@ function go(v) {
   $("tabs").innerHTML = list.map(([k, l]) => `<button class="${k === v ? "on" : ""}" data-act="tab" data-tab="${k}">${l}</button>`).join("");
   const R = { home: rEmpHome, history: rEmpHistory, password: rEmpPw, dash: rDash, reports: rReports, people: rPeople, settings: rSettings };
   $("view").innerHTML = R[v]();
-  if (v === "reports") paintEditor();
+  if (v === "reports") { paintEditor(); paintRemark(); }
 }
 
 /* ---------- EMPLOYEE ---------- */
@@ -325,18 +358,18 @@ async function checkIn(btn) {
 /* ---------- ADMIN ---------- */
 function rDash() {
   const today = todayStr(), s = summarize(today).filter(x => x.active);
-  const present = s.filter(x => x.status !== "Absent").length, late = s.filter(x => x.status === "Late").length;
+  const present = s.filter(x => attended(x.status)).length, late = s.filter(x => x.status === "Late").length;
   const label = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return todayStr(d); });
-  const counts = days.map(d => summarize(d).filter(x => x.active && x.status !== "Absent").length);
+  const counts = days.map(d => summarize(d).filter(x => x.active && attended(x.status)).length);
   const max = Math.max(1, db.employees.length);
   return `
-  <div class="greet">📅 Today · ${label}</div>
+  <div class="greet">📅 Today · ${label}${dayType(today).off ? " · " + (dayType(today).name ? "🎉 " + esc(dayType(today).name) : "🌴 " + dayType(today).label) : ""}</div>
   <div class="grid">
     <div class="stat"><div class="n">${s.length}</div><div class="l">👥 Active employees</div></div>
     <div class="stat"><div class="n" style="color:var(--ok)">${present}</div><div class="l">✅ Checked in</div></div>
     <div class="stat"><div class="n" style="color:var(--warn)">${late}</div><div class="l">⏰ Late</div></div>
-    <div class="stat"><div class="n" style="color:var(--bad)">${s.length - present}</div><div class="l">❌ Not checked in</div></div>
+    <div class="stat"><div class="n" style="color:var(--bad)">${dayType(today).off ? 0 : s.length - present}</div><div class="l">❌ Not checked in</div></div>
   </div>
   <div class="card"><h2>📈 Last 7 days · checked in</h2>
     <div class="bars">${days.map((d, i) => `<div class="bar"><b>${counts[i]}</b><i style="height:${Math.max(4, counts[i] / max * 100)}%"></i>${d.slice(5)}</div>`).join("")}</div>
@@ -350,23 +383,27 @@ function rangeDates(a, b) {
   return out;
 }
 function dayTable(rows, date) {
-  return `<div class="tw"><table><tr><th>ID</th><th>Name</th><th>Check-in</th><th>Status</th><th></th></tr>
-    ${rows.map(r => `<tr><td>${esc(r.id)}</td><td>${esc(r.name)}</td><td>${esc(r.firstIn || "-")}</td><td>${pill(r.status)}</td>
-      <td><button class="btn sm" data-act="edit-day" data-emp="${esc(r.id)}" data-date="${date}">${r.firstIn ? "✏️ Edit time" : "✅ Check in"}</button></td></tr>`).join("") || '<tr><td colspan="5" class="muted">No employees.</td></tr>'}
+  return `<div class="tw"><table><tr><th>ID</th><th>Name</th><th>Check-in</th><th>Status</th><th>Remark</th><th></th></tr>
+    ${rows.map(r => { const rem = getRemark(r.id, date); return `<tr><td>${esc(r.id)}</td><td>${esc(r.name)}</td><td>${esc(r.firstIn || "-")}</td><td>${pill(r.status)}</td>
+      <td class="small" style="white-space:normal;min-width:120px">${esc(rem || "-")}</td>
+      <td><button class="btn sm" data-act="edit-day" data-emp="${esc(r.id)}" data-date="${date}">${r.firstIn ? "✏️ Edit time" : "✅ Check in"}</button>
+      ${r.status === "Absent" || r.status === "Off" ? ` <button class="btn sm" data-act="remark" data-emp="${esc(r.id)}" data-date="${date}">📝 ${rem ? "Edit" : "Add"} remark</button>` : ""}</td></tr>`; }).join("") || '<tr><td colspan="6" class="muted">No employees.</td></tr>'}
   </table></div>`;
 }
-function counts(rows) {
-  const p = rows.filter(r => r.status !== "Absent").length, l = rows.filter(r => r.status === "Late").length;
+function counts(rows, d) {
+  const o = d ? dayType(d) : { off: false };
+  const p = rows.filter(r => attended(r.status)).length, l = rows.filter(r => r.status === "Late").length;
+  if (o.off && p === 0) return `<span class="small muted">${o.name ? "🎉 " + esc(o.name) : "🌴 " + o.label}</span>`;
   return `<span class="small muted">${p} present · ${l} late · ${rows.length - p} absent</span>`;
 }
 function hm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
 function empStats(days) {
-  const total = days.length;
+  const total = days.filter(x => !dayType(x.d).off).length;
   return db.employees.map(e => {
     let present = 0, late = 0, early = 0; const mins = [];
     days.forEach(x => {
       const r = x.rows.find(y => y.id === e.id);
-      if (r && r.status !== "Absent") {
+      if (r && attended(r.status)) {
         present++;
         if (r.status === "Late") late++;
         if (r.firstIn) { mins.push(toMin(r.firstIn)); if (r.firstIn < db.settings.start) early++; }
@@ -374,9 +411,9 @@ function empStats(days) {
     });
     const avg = mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : null;
     return {
-      id: e.id, name: e.name, total, present, late, early, absent: total - present,
+      id: e.id, name: e.name, total, present, late, early, absent: Math.max(0, total - present),
       latePct: present ? Math.round(late / present * 100) : 0,
-      attPct: total ? Math.round(present / total * 100) : 0,
+      attPct: total ? Math.min(100, Math.round(present / total * 100)) : 0,
       avg: avg === null ? "-" : hm(avg), avgMin: avg === null ? 99999 : avg,
       earliest: mins.length ? hm(Math.min(...mins)) : "-"
     };
@@ -435,7 +472,7 @@ function rReports() {
     <tr><th>ID</th><th>Name</th><th>Days</th><th>Present</th><th>Late</th><th>Late %</th><th>Early</th><th>Absent</th><th>Attend %</th><th>Avg in</th><th>Earliest</th></tr>
     ${st.map(x => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${x.total}</td><td>${x.present}</td><td>${x.late}</td><td>${x.latePct}%</td><td>${x.early}</td><td>${x.absent}</td><td>${x.attPct}%</td><td>${x.avg}</td><td>${x.earliest}</td></tr>`).join("") || '<tr><td colspan="11" class="muted">No employees.</td></tr>'}
   </table></div></div>
-  ${days.slice().reverse().map(x => `<div class="card"><div class="hero"><h2>📅 ${fmtDate(x.d)}</h2>${counts(x.rows)}</div>${dayTable(x.rows, x.d)}</div>`).join("")}
+  ${days.slice().reverse().map(x => `<div class="card"><div class="hero"><h2>📅 ${fmtDate(x.d)}</h2>${counts(x.rows, x.d)}</div>${dayTable(x.rows, x.d)}</div>`).join("")}
   <div class="card"><div class="hero"><h2>🕒 Check-ins in this range</h2></div>
     ${recs.length ? recs.slice(0, 300).map(r => `<div class="ri"><span><b>${esc(r.date)} ${esc(r.time)}</b> · ${esc(r.empId)} ${esc(r.name)}</span>
       <span><button class="btn sm" data-act="edit-rec" data-id="${r.id}">✏️ Edit</button> <button class="btn sm" data-act="del-rec" data-id="${r.id}">🗑️ Delete</button></span></div>`).join("") : '<p class="muted">No check-ins in this range.</p>'}
@@ -490,6 +527,15 @@ function rSettings() {
     <label>🏢 Office name</label><input id="sName" value="${esc(s.officeName)}">
     <label>🔢 Outlet code</label><input id="sOutlet" value="${esc(s.outletCode)}">
     <div class="row" style="margin-top:12px"><button class="btn" data-act="save-office">💾 Save office details</button></div><div id="oMsg" class="msg"></div></div>
+  <div class="card"><h2>🌴 Weekly off days & holidays</h2>
+    <label>Weekly off days</label>
+    <div class="row" style="flex-wrap:wrap;gap:8px">${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map((d, i) => `<label style="margin:0;display:flex;align-items:center;gap:6px;opacity:1;padding:8px 12px;border:2px solid var(--line);border-radius:10px;cursor:pointer"><input type="checkbox" id="wk_${i}" ${s.weekend.includes(i) ? "checked" : ""} style="width:18px;height:18px;margin:0">${d}</label>`).join("")}</div>
+    <button class="btn" data-act="save-weekend" style="margin-top:12px">💾 Save off days</button><div id="wMsg" class="msg"></div>
+    <label>🎉 Government holiday</label>
+    <div class="row"><div><input type="date" id="hDate"></div><div><input id="hName" placeholder="e.g. Victory Day"></div></div>
+    <button class="btn" data-act="add-holiday" style="margin-top:10px">➕ Add holiday</button><div id="hMsg" class="msg"></div>
+    <div style="margin-top:10px">${(s.holidays || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(h => `<div class="ri"><span><b>${esc(h.date)}</b> · ${esc(h.name)}</span><button class="btn sm danger" data-act="del-holiday" data-date="${esc(h.date)}">🗑️ Remove</button></div>`).join("") || '<p class="muted">No holidays added.</p>'}</div>
+  </div>
   <div class="card"><h2>📍 Office location and WiFi</h2>
     <div class="row"><div><label>🌐 Latitude</label><input id="sLat" value="${s.lat ?? ""}"></div><div><label>🌐 Longitude</label><input id="sLng" value="${s.lng ?? ""}"></div></div>
     <div class="row"><div><label>📏 Radius (m)</label><input id="sRad" type="number" value="${s.radius}"></div><div><label>⏰ Office start time</label><input id="sStart" type="time" value="${s.start}"></div></div>
@@ -592,7 +638,7 @@ async function shareImage() {
   sec("Day by day");
   const dayCols = [["ID", 40], ["Name", 100], ["Check-in", 480], ["Status", 640]];
   days.forEach(x => {
-    const p = x.rows.filter(r => r.status !== "Absent").length, l = x.rows.filter(r => r.status === "Late").length;
+    const p = x.rows.filter(r => attended(r.status)).length, l = x.rows.filter(r => r.status === "Late").length;
     need(90);
     txt(fmtDate(x.d), 30, y + 20, 18, "#0b5d5a", true);
     txt(`${p} present · ${l} late · ${x.rows.length - p} absent`, 30, y + 42, 13, "#6b7280");
@@ -636,7 +682,7 @@ document.addEventListener("click", async e => {
       $("lPw").value = ""; enter();
     }
     if (a === "logout") { session = null; editId = null; $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("lMsg").className = "msg"; }
-    if (a === "tab") { editId = null; go(b.dataset.tab); }
+    if (a === "tab") { editId = null; remarkEdit = null; go(b.dataset.tab); }
     if (a === "checkin") await checkIn(b);
     if (a === "emp-pw") {
       const o = $("pOld").value, n = $("pNew").value, n2 = $("pNew2").value;
@@ -650,8 +696,8 @@ document.addEventListener("click", async e => {
     if (a === "rdate-input") { store.set("rDate", b.value); editId = null; go("reports"); }
     if (a === "csv") {
       const from = store.get("rFrom", todayStr()), to = store.get("rTo", todayStr());
-      const lines = ["Date,ID,Name,Check-in,Status"];
-      rangeDates(from, to).forEach(d => summarize(d).forEach(r => lines.push([d, r.id, r.name, r.firstIn, r.status].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))));
+      const lines = ["Date,ID,Name,Check-in,Status,Remark"];
+      rangeDates(from, to).forEach(d => summarize(d).forEach(r => lines.push([d, r.id, r.name, r.firstIn, r.status, getRemark(r.id, d)].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))));
       lines.push("", "ID,Name,Days,Present,Late,Late %,Early,Absent,Attend %,Avg in,Earliest");
       const dd = rangeDates(from, to).map(d => ({ d, rows: summarize(d) }));
       empStats(dd).forEach(x => lines.push([x.id, x.name, x.total, x.present, x.late, x.latePct + "%", x.early, x.absent, x.attPct + "%", x.avg, x.earliest].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")));
@@ -703,6 +749,24 @@ document.addEventListener("click", async e => {
       db.records.push({ id: rand(), empId: id, name: emp.name, date: todayStr(), time: nowT(), type: "in", dist: null, ip: "admin" });
       save(); go("people"); msg($("nMsg"), `Checked in ${emp.name} at ${nowT()}.`, "ok");
     }
+    if (a === "save-weekend") {
+      db.settings.weekend = [0, 1, 2, 3, 4, 5, 6].filter(i => $("wk_" + i).checked);
+      save(); go("settings"); msg($("wMsg"), "Weekly off days saved.", "ok");
+    }
+    if (a === "add-holiday") {
+      const date = $("hDate").value, name = $("hName").value.trim();
+      if (!date || !name) return msg($("hMsg"), "Pick a date and enter the holiday name.", "bad");
+      db.settings.holidays = (db.settings.holidays || []).filter(h => h.date !== date).concat({ date, name });
+      save(); go("settings"); msg($("hMsg"), "Holiday added.", "ok");
+    }
+    if (a === "del-holiday") {
+      db.settings.holidays = (db.settings.holidays || []).filter(h => h.date !== b.dataset.date);
+      save(); go("settings"); msg($("hMsg"), "Holiday removed.", "ok");
+    }
+    if (a === "remark") { remarkEdit = { emp: b.dataset.emp, date: b.dataset.date }; editId = null; go("reports"); }
+    if (a === "save-remark") { setRemark(remarkEdit.emp, remarkEdit.date, $("rText").value.trim()); save(); remarkEdit = null; go("reports"); }
+    if (a === "clear-remark") { setRemark(remarkEdit.emp, remarkEdit.date, ""); save(); remarkEdit = null; go("reports"); }
+    if (a === "cancel-remark") { remarkEdit = null; go("reports"); }
     if (a === "share-img") await shareImage();
     if (a === "new-rec") { editId = ""; go("reports"); }
     if (a === "edit-rec") { editId = id; go("reports"); }
