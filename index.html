@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Office Attendance</title>
+<meta name="claude:search" content="Office attendance app: employee ID check-in with GPS location check and office network code, admin employee list and settings, daily attendance report with CSV export.">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f5f6fa;--card:#fff;--text:#1d2330;--muted:#6b7280;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626;--line:#e5e7eb;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--card:#1a1f2a;--text:#e8ecf3;--muted:#9aa3b2;--accent:#60a5fa;--ok:#4ade80;--bad:#f87171;--line:#2a3140;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1218;--card:#1a1f2a;--text:#e8ecf3;--muted:#9aa3b2;--accent:#60a5fa;--ok:#4ade80;--bad:#f87171;--line:#2a3140;color-scheme:dark}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{padding:16px;font-weight:700;font-size:1.1rem}
+nav{display:flex;gap:8px;padding:0 16px 12px;overflow-x:auto}
+nav button{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;font-size:.95rem;cursor:pointer;white-space:nowrap}
+nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+main{padding:0 16px 32px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:1.05rem;margin:0 0 10px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+input{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:1rem}
+button.primary{width:100%;padding:13px;margin-top:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:1rem;font-weight:600;cursor:pointer}
+button.secondary{padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer}
+button:disabled{opacity:.5}
+.msg{margin-top:12px;padding:12px;border-radius:10px;font-size:.95rem;display:none}
+.msg.ok{display:block;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.msg.bad{display:block;background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.msg.info{display:block;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto}
+.tag{padding:3px 8px;border-radius:999px;font-size:.78rem;font-weight:600}
+.present{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.absent{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.late{background:color-mix(in srgb,#f59e0b 20%,transparent);color:#d97706}
+.muted{color:var(--muted);font-size:.85rem}
+.hidden{display:none!important}
+.emp{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>Office Attendance</header>
+<nav>
+  <button id="tabCheck" class="active" onclick="showTab('check')">Check in / out</button>
+  <button id="tabReport" onclick="showTab('report')">Daily report</button>
+  <button id="tabAdmin" onclick="showTab('admin')">Admin</button>
+</nav>
+<main>
+
+<!-- CHECK IN / OUT -->
+<section id="sec-check" class="card">
+  <h2>Mark attendance</h2>
+  <label for="empId">Employee ID</label>
+  <input id="empId" inputmode="text" autocomplete="off" placeholder="e.g. E001">
+  <button class="primary" id="markBtn" onclick="markAttendance()">Check in / out</button>
+  <div id="checkMsg" class="msg"></div>
+  <p class="muted">The app checks automatically that you are inside the office area and on the office WiFi. Nothing to type except your ID.</p>
+  <div id="todayBox"></div>
+</section>
+
+<!-- REPORT -->
+<section id="sec-report" class="card hidden">
+  <h2>Daily attendance report</h2>
+  <div class="row">
+    <div><label for="reportDate">Date</label><input type="date" id="reportDate" onchange="renderReport()"></div>
+  </div>
+  <div class="tablewrap" id="reportTable" style="margin-top:12px"></div>
+  <button class="secondary" onclick="exportCsv()">Download CSV</button>
+</section>
+
+<!-- ADMIN -->
+<section id="sec-admin" class="hidden">
+  <div class="card" id="pinBox">
+    <h2>Admin login</h2>
+    <label for="pin">Admin PIN</label>
+    <input id="pin" type="password" inputmode="numeric" placeholder="Enter PIN">
+    <button class="primary" onclick="adminLogin()">Unlock</button>
+    <div id="pinMsg" class="msg"></div>
+    <p class="muted">Default PIN is 1234. Change it after the first login.</p>
+  </div>
+
+  <div id="adminBody" class="hidden">
+    <div class="card">
+      <h2>Office location and rules</h2>
+      <label for="setLat">Office latitude</label>
+      <input id="setLat" inputmode="decimal">
+      <label for="setLng">Office longitude</label>
+      <input id="setLng" inputmode="decimal">
+      <button class="secondary" onclick="useCurrentAsOffice()">Use my current location as office</button>
+      <label for="setRadius">Allowed radius (meters)</label>
+      <input id="setRadius" type="number" min="10" value="100">
+      <label for="setIp">Office public IP address (optional, for WiFi check)</label>
+      <input id="setIp" autocomplete="off" placeholder="e.g. 203.0.113.25">
+      <p class="muted">Connect to the office WiFi and search "what is my IP". Leave blank to skip the WiFi check.</p>
+      <label for="setStart">Office start time (after this = Late)</label>
+      <input id="setStart" type="time" value="09:00">
+      <label for="setPin">New admin PIN</label>
+      <input id="setPin" type="password" inputmode="numeric" placeholder="Leave blank to keep">
+      <button class="primary" onclick="saveSettings()">Save settings</button>
+      <div id="setMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Employees</h2>
+      <label for="newId">Employee ID</label>
+      <input id="newId" autocomplete="off" placeholder="E001">
+      <label for="newName">Full name</label>
+      <input id="newName" autocomplete="off">
+      <button class="primary" onclick="addEmployee()">Add employee</button>
+      <div id="empMsg" class="msg"></div>
+      <div id="empList" style="margin-top:10px"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+
+let settings = Object.assign({ lat: null, lng: null, radius: 100, ip: "", start: "09:00", pin: "1234" }, store.get("oa_settings", {}));
+let employees = store.get("oa_employees", []);
+let records = store.get("oa_records", []);
+let adminOk = false;
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function todayStr(d = new Date()) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function nowTime() { return new Date().toTimeString().slice(0, 5); }
+function saveAll() { store.set("oa_settings", settings); store.set("oa_employees", employees); store.set("oa_records", records); }
+
+function distanceM(lat1, lon1, lat2, lon2) {
+  const R = 6371000, toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function showMsg(el, text, type) { el.textContent = text; el.className = "msg " + type; }
+
+function showTab(name) {
+  ["check", "report", "admin"].forEach(t => {
+    document.getElementById("sec-" + t).classList.toggle("hidden", t !== name);
+    document.getElementById("tab" + t[0].toUpperCase() + t.slice(1)).classList.toggle("active", t === name);
+  });
+  if (name === "report") { document.getElementById("reportDate").value = document.getElementById("reportDate").value || todayStr(); renderReport(); }
+  if (name === "check") renderToday();
+}
+
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error("This device has no GPS / location support."));
+    navigator.geolocation.getCurrentPosition(
+      p => resolve(p.coords),
+      e => reject(new Error("Location error: " + e.message + ". Allow location access and try again.")),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+}
+
+async function getPublicIp() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch("https://api.ipify.org?format=json", { signal: ctrl.signal, cache: "no-store" });
+    const j = await r.json();
+    return j.ip;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function markAttendance() {
+  const msgEl = document.getElementById("checkMsg");
+  const btn = document.getElementById("markBtn");
+  const id = document.getElementById("empId").value.trim().toUpperCase();
+
+  if (!id) return showMsg(msgEl, "Enter your employee ID.", "bad");
+  const emp = employees.find(e => e.id.toUpperCase() === id);
+  if (!emp) return showMsg(msgEl, "Employee ID not found. Ask the admin to register you.", "bad");
+  if (settings.lat === null || settings.lng === null) return showMsg(msgEl, "Office location is not set yet. Ask the admin.", "bad");
+
+  btn.disabled = true;
+  showMsg(msgEl, "Checking your location...", "info");
+  try {
+    const c = await getPosition();
+    const dist = Math.round(distanceM(c.latitude, c.longitude, settings.lat, settings.lng));
+    if (dist > settings.radius) {
+      showMsg(msgEl, `You are ${dist} m from the office. You must be within ${settings.radius} m to check in.`, "bad");
+      return;
+    }
+    let ip = "";
+    try { ip = await getPublicIp(); } catch (e) { ip = ""; }
+    if (settings.ip && settings.ip.trim() && ip !== settings.ip.trim()) {
+      showMsg(msgEl, `Not on the office WiFi (your IP: ${ip || "unknown"}). Connect to the office network and try again.`, "bad");
+      return;
+    }
+    const today = todayStr();
+    const todays = records.filter(r => r.empId === emp.id && r.date === today);
+    const last = todays[todays.length - 1];
+    const type = last && last.type === "in" ? "out" : "in";
+    const time = nowTime();
+    records.push({ empId: emp.id, name: emp.name, date: today, time, type, distance: dist, lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6) });
+    saveAll();
+    document.getElementById("empId").value = "";
+    showMsg(msgEl, `${emp.name}: checked ${type === "in" ? "IN" : "OUT"} at ${time} (${dist} m from office).`, "ok");
+    renderToday();
+  } catch (err) {
+    showMsg(msgEl, err.message, "bad");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderToday() {
+  const box = document.getElementById("todayBox");
+  const list = records.filter(r => r.date === todayStr());
+  if (!list.length) { box.innerHTML = '<p class="muted">No check-ins yet today.</p>'; return; }
+  box.innerHTML = '<h2 style="margin-top:14px">Today so far</h2><div class="tablewrap"><table><tr><th>ID</th><th>Name</th><th>Type</th><th>Time</th></tr>' +
+    list.slice().reverse().map(r => `<tr><td>${esc(r.empId)}</td><td>${esc(r.name)}</td><td>${r.type === "in" ? "In" : "Out"}</td><td>${esc(r.time)}</td></tr>`).join("") +
+    "</table></div>";
+}
+
+function dailyRows(date) {
+  return employees.map(emp => {
+    const day = records.filter(r => r.empId === emp.id && r.date === date).sort((a, b) => a.time.localeCompare(b.time));
+    const ins = day.filter(r => r.type === "in"), outs = day.filter(r => r.type === "out");
+    const firstIn = ins.length ? ins[0].time : "";
+    const lastOut = outs.length ? outs[outs.length - 1].time : "";
+    let minutes = 0;
+    let pendingIn = null;
+    day.forEach(r => {
+      if (r.type === "in") pendingIn = r.time;
+      else if (pendingIn) { minutes += toMin(r.time) - toMin(pendingIn); pendingIn = null; }
+    });
+    let status = "Absent";
+    if (firstIn) status = firstIn > settings.start ? "Late" : "Present";
+    return { id: emp.id, name: emp.name, firstIn, lastOut, hours: (minutes / 60).toFixed(2), status };
+  });
+}
+function toMin(t) { const [h, m] = t.split(":").map(Number); return h * 60 + m; }
+
+function renderReport() {
+  const date = document.getElementById("reportDate").value || todayStr();
+  const rows = dailyRows(date);
+  const present = rows.filter(r => r.status !== "Absent").length;
+  const late = rows.filter(r => r.status === "Late").length;
+  const tag = s => `<span class="tag ${s.toLowerCase()}">${s}</span>`;
+  document.getElementById("reportTable").innerHTML =
+    `<p class="muted">${esc(date)} · Present ${present} · Late ${late} · Absent ${rows.length - present} of ${rows.length}</p>` +
+    '<table><tr><th>ID</th><th>Name</th><th>In</th><th>Out</th><th>Hours</th><th>Status</th></tr>' +
+    (rows.length ? rows.map(r => `<tr><td>${esc(r.id)}</td><td>${esc(r.name)}</td><td>${esc(r.firstIn || "-")}</td><td>${esc(r.lastOut || "-")}</td><td>${r.hours}</td><td>${tag(r.status)}</td></tr>`).join("") : '<tr><td colspan="6" class="muted">No employees registered.</td></tr>') +
+    "</table>";
+}
+
+function exportCsv() {
+  const date = document.getElementById("reportDate").value || todayStr();
+  const rows = dailyRows(date);
+  const lines = [["Date", "ID", "Name", "In", "Out", "Hours", "Status"].join(",")]
+    .concat(rows.map(r => [date, r.id, r.name, r.firstIn, r.lastOut, r.hours, r.status].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")));
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `attendance-${date}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function adminLogin() {
+  const val = document.getElementById("pin").value;
+  if (val === String(settings.pin)) {
+    adminOk = true;
+    document.getElementById("pinBox").classList.add("hidden");
+    document.getElementById("adminBody").classList.remove("hidden");
+    fillSettings(); renderEmployees();
+  } else showMsg(document.getElementById("pinMsg"), "Wrong PIN.", "bad");
+}
+
+function fillSettings() {
+  document.getElementById("setLat").value = settings.lat ?? "";
+  document.getElementById("setLng").value = settings.lng ?? "";
+  document.getElementById("setRadius").value = settings.radius;
+  document.getElementById("setIp").value = settings.ip || "";
+  document.getElementById("setStart").value = settings.start;
+}
+
+function useCurrentAsOffice() {
+  const msg = document.getElementById("setMsg");
+  getPosition().then(c => {
+    document.getElementById("setLat").value = c.latitude.toFixed(6);
+    document.getElementById("setLng").value = c.longitude.toFixed(6);
+    showMsg(msg, "Location filled in from this device. Stand at the office centre and press Save.", "info");
+  }).catch(e => showMsg(msg, e.message, "bad"));
+}
+
+function saveSettings() {
+  const msg = document.getElementById("setMsg");
+  const lat = parseFloat(document.getElementById("setLat").value);
+  const lng = parseFloat(document.getElementById("setLng").value);
+  const radius = parseInt(document.getElementById("setRadius").value, 10);
+  if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return showMsg(msg, "Enter a valid latitude and longitude.", "bad");
+  if (!radius || radius < 10) return showMsg(msg, "Radius must be at least 10 meters.", "bad");
+  settings.lat = lat; settings.lng = lng; settings.radius = radius;
+  settings.ip = document.getElementById("setIp").value.trim();
+  settings.start = document.getElementById("setStart").value || "09:00";
+  const newPin = document.getElementById("setPin").value.trim();
+  if (newPin) settings.pin = newPin;
+  saveAll();
+  document.getElementById("setPin").value = "";
+  showMsg(msg, "Settings saved.", "ok");
+}
+
+function addEmployee() {
+  const msg = document.getElementById("empMsg");
+  const id = document.getElementById("newId").value.trim().toUpperCase();
+  const name = document.getElementById("newName").value.trim();
+  if (!id || !name) return showMsg(msg, "Enter both ID and name.", "bad");
+  if (employees.some(e => e.id.toUpperCase() === id)) return showMsg(msg, "That ID already exists.", "bad");
+  employees.push({ id, name });
+  employees.sort((a, b) => a.id.localeCompare(b.id));
+  saveAll();
+  document.getElementById("newId").value = ""; document.getElementById("newName").value = "";
+  showMsg(msg, `Added ${name} (${id}).`, "ok");
+  renderEmployees();
+}
+
+function removeEmployee(id) {
+  employees = employees.filter(e => e.id !== id);
+  saveAll(); renderEmployees();
+}
+
+function renderEmployees() {
+  const box = document.getElementById("empList");
+  if (!employees.length) { box.innerHTML = '<p class="muted">No employees yet.</p>'; return; }
+  box.innerHTML = employees.map(e =>
+    `<div class="emp"><span><b>${esc(e.id)}</b> · ${esc(e.name)}</span><button class="secondary" onclick="removeEmployee('${esc(e.id)}')">Remove</button></div>`
+  ).join("");
+}
+
+document.getElementById("reportDate").value = todayStr();
+renderToday();
+</script>
+</body>
+</html>
