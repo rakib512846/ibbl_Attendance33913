@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5d5a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Office Attendance</title>
+<meta name="claude:search" content="Office attendance dashboard with employee login, GPS and office WiFi check-in, admin reports and record editing.">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#eef6f5;--card:#fff;--text:#111827;--muted:#6b7280;--brand:#0b5d5a;--ok:#059669;--bad:#dc2626;--warn:#d97706;--line:#cfe3df;--boxline:#0b5d5a59;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#07191a;--card:#0f2a2b;--text:#e5e7eb;--muted:#9ca3af;--line:#1f3d3e;--boxline:#2a7f77;color-scheme:dark}}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.hidden{display:none!important}
+.muted{color:var(--muted)}.small{font-size:.82rem}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#0b5d5a,#1a8c82)}
+.lcard{background:var(--card);border-radius:20px;padding:28px;width:100%;max-width:380px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.logo{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#0b5d5a,#1a8c82);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:12px}
+h1{font-size:1.4rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 12px}
+label{display:block;font-size:.82rem;color:var(--muted);margin:12px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:1rem}
+.btn{padding:11px 16px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-size:.95rem;font-weight:600;cursor:pointer}
+.btn.full{width:100%;margin-top:16px;padding:14px}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff}
+.btn.sm{padding:7px 11px;font-size:.82rem;background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:var(--bad);color:#fff;border:0}
+.btn:disabled{opacity:.5}
+.msg{margin-top:12px;padding:11px;border-radius:12px;font-size:.92rem;display:none}
+.msg.ok{display:block;background:#05966922;color:var(--ok)}
+.msg.bad{display:block;background:#dc262622;color:var(--bad)}
+.msg.info{display:block;background:#0b5d5a1f;color:var(--brand)}
+.top{background:linear-gradient(135deg,#0b5d5a,#1a8c82);color:#fff;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top b{font-size:1.1rem}
+.tabs{display:flex;gap:6px;padding:12px 16px 0;overflow-x:auto;max-width:1100px;margin:0 auto}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:9px 14px;border-radius:999px;cursor:pointer;font-weight:600;white-space:nowrap}
+.tabs button.on{background:var(--card);color:var(--brand);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px}
+.stat{background:var(--card);border-radius:16px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.stat .n{font-size:1.8rem;font-weight:700}.stat .l{color:var(--muted);font-size:.85rem}
+.pill{padding:3px 9px;border-radius:999px;font-size:.78rem;font-weight:600}
+.Present{background:#05966922;color:var(--ok)}.Late{background:#d9770622;color:var(--warn)}.Absent{background:#dc262622;color:var(--bad)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:.8rem}
+.bars{display:flex;align-items:flex-end;gap:10px;height:140px;padding-top:10px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.75rem;color:var(--muted)}
+.bar i{display:block;width:100%;max-width:38px;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#1a8c82,#0b5d5a)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row>div{flex:1;min-width:140px}
+.hero{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+.bigbtn{padding:18px 28px;font-size:1.1rem;border-radius:16px}
+.bigbtn.out{background:var(--bad)}
+.ri{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap}
+
+body{background:radial-gradient(1100px 500px at 0% -10%,#99f6e466,transparent),radial-gradient(900px 500px at 100% 0%,#a7f3d066,transparent),var(--bg)}
+.login{background:linear-gradient(135deg,#0b5d5a 0%,#1a8c82 55%,#2a9d8f 130%)}
+.lcard{border:1px solid #ffffff40}
+.top{border-radius:0 0 22px 22px;box-shadow:0 10px 30px #0b5d5a40}
+.card{border:2px solid var(--boxline);transition:box-shadow .2s}
+.card:hover{box-shadow:0 10px 26px rgba(15,23,42,.08)}
+.card.hero{background:linear-gradient(135deg,var(--card),#e6f4f1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .card.hero{background:linear-gradient(135deg,var(--card),#0d2b29)}}
+.stat{border:2px solid var(--boxline)}
+.greet{font-size:1.3rem;font-weight:700;margin-bottom:4px}
+label{font-weight:600;color:var(--text);opacity:.85}
+input,select{border:2px solid var(--line);height:48px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px #0b5d5a2e}
+.btn{transition:transform .1s,box-shadow .2s;box-shadow:0 6px 16px #0b5d5a33}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:scale(.98)}
+.btn.sm{box-shadow:none}
+.btn.danger{box-shadow:none}
+.bigbtn{padding:16px 28px;border-radius:18px;font-size:1.05rem;min-width:180px}
+.bigbtn:disabled{background:var(--ok);opacity:1;box-shadow:none}
+.tabs button:hover{color:var(--text)}
+th{text-transform:uppercase;letter-spacing:.04em;font-size:.72rem}
+tr:hover td{background:#0b5d5a0d}
+.ri:last-child{border-bottom:0}
+.bar i{transition:height .4s}
+@media (max-width:600px){main{padding:12px}.bigbtn{width:100%}.hero{flex-direction:column;align-items:stretch}.hero .btn{width:100%}}
+
+/* ---------- Mobile layout ---------- */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+button,.btn{min-height:44px}
+.btn.sm{min-height:38px}
+@media (max-width:640px){
+  body{font-size:15px}
+  header.top{padding:14px 14px;border-radius:0 0 18px 18px;position:sticky;top:0;z-index:10}
+  .top b{font-size:1rem;display:block;line-height:1.25}
+  .top .small{font-size:.75rem;opacity:.9}
+  .top .btn.ghost{padding:8px 10px;min-height:36px;font-size:.8rem;white-space:nowrap}
+  .tabs{position:sticky;top:0;z-index:9;margin:0;padding:10px 10px 8px;background:var(--bg);flex-wrap:nowrap;max-width:none;box-shadow:0 6px 12px -10px rgba(0,0,0,.35)}
+  .tabs button{padding:10px 14px;font-size:.88rem;flex:0 0 auto;border:2px solid var(--line);background:var(--card)}
+  .tabs button.on{border-color:var(--brand)}
+  main{padding:12px 12px 40px}
+  .lcard{padding:22px 18px;border-radius:18px}
+  .login{padding:14px}
+  input,select{font-size:16px;height:50px;padding:12px 14px;border-radius:12px}
+  label{font-size:.85rem;margin:12px 0 6px}
+  .card{padding:14px;border-radius:16px;margin-bottom:12px}
+  .card h2{font-size:1rem}
+  .card.hero{padding:16px}
+  .hero{flex-direction:column;align-items:stretch;gap:12px}
+  .hero .btn,.hero .row{width:100%}
+  .bigbtn{width:100%;min-width:0;padding:18px;font-size:1.08rem}
+  .row{gap:10px}
+  .row>div{flex:1 1 100%;min-width:0}
+  .row .btn{flex:1 1 auto}
+  .grid{grid-template-columns:1fr 1fr;gap:10px}
+  .stat{padding:14px 12px}
+  .stat .n{font-size:1.5rem}
+  .stat .l{font-size:.78rem}
+  .greet{font-size:1.1rem}
+  .btn{padding:13px 14px;font-size:.95rem}
+  .btn.sm{padding:9px 12px;font-size:.84rem}
+  .btn.full{padding:15px}
+  .msg{font-size:.9rem;padding:12px}
+  .tw{margin:0 -4px}
+  table{min-width:460px}
+  th,td{padding:9px 8px;font-size:.84rem}
+  .ri{flex-direction:column;align-items:flex-start;gap:8px;padding:12px 0}
+  .ri>span:last-child{display:flex;gap:6px;width:100%}
+  .ri>span:last-child .btn{flex:1}
+  .bars{height:120px;gap:6px}
+  .bar{font-size:.68rem}
+  .bar i{max-width:28px}
+  .emp{flex-direction:column;align-items:flex-start}
+}
+@media (max-width:380px){
+  .grid{grid-template-columns:1fr}
+  .tabs button{padding:9px 11px;font-size:.82rem}
+}
+
+/* ---------- Credit footer ---------- */
+.credit{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 4px}
+.cr-pill,.cr-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:26px;padding:0 11px;border-radius:999px;border:1px solid;font-size:.62rem;font-weight:700;line-height:1;letter-spacing:.04em;white-space:nowrap;text-decoration:none}
+.cr-pill{background:#fbeaea;border-color:#f2bcbc;color:#b8372f;text-transform:uppercase}
+.cr-name{margin-left:.6em}
+.cr-btn{background:#e3f1ee;border-color:#2f6f66;color:#245c54;transition:background .2s}
+.cr-btn:hover{background:#d2e9e4}
+.lcard .credit{margin-bottom:0}
+</style>
+</head>
+<body>
+
+<div id="login" class="login">
+  <div class="lcard">
+    <h1 id="lOffice">Office Attendance</h1>
+    <p class="muted small" id="lOutlet"></p><p class="muted small">Sign in with your employee ID and password</p>
+    <label for="lId">🆔 Employee ID</label>
+    <input id="lId" autocomplete="username" placeholder="e.g. E001" autocapitalize="characters">
+    <label for="lPw">🔒 Password</label>
+    <input id="lPw" type="password" autocomplete="current-password" placeholder="Your password">
+    <button class="btn full" data-act="login">🔑 Sign in</button>
+    <div id="lMsg" class="msg"></div>
+    <div class="credit">
+  <span class="cr-pill">Courtesy by<span class="cr-name">M H Rakib</span></span>
+  <a class="cr-btn" href="https://rakibzportfolio.netlify.app/#top" target="_blank" rel="noopener">Portfolio <span>↗</span></a>
+</div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <div><b id="hTitle">Office Attendance</b><div class="small" id="hUser"></div></div>
+    <button class="btn ghost" data-act="logout">🚪 Sign out</button>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <main id="view"></main>
+  <div class="credit">
+  <span class="cr-pill">Courtesy by<span class="cr-name">M H Rakib</span></span>
+  <a class="cr-btn" href="https://rakibzportfolio.netlify.app/#top" target="_blank" rel="noopener">Portfolio <span>↗</span></a>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let db = Object.assign({ settings: { lat: null, lng: null, radius: 100, ip: "", start: "09:00", adminHash: null, adminSalt: "" }, employees: [], records: [] }, store.get("att_db", {}));
+db.settings.officeName = db.settings.officeName || "Islami Bank Anandapur Bazar";
+db.settings.outletCode = db.settings.outletCode || "339/13";
+let session = null, view = "", editId = null, empEdit = null, presetEmp = null, presetDate = null;
+
+const save = () => store.set("att_db", db);
+const rand = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+const todayStr = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const nowT = () => new Date().toTimeString().slice(0, 5);
+const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const msg = (el, text, type) => { el.textContent = text; el.className = "msg " + type; };
+
+async function sha(text) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+const hashPw = (pw, salt) => sha(salt + ":" + pw);
+
+async function checkAdmin(pw) {
+  if (!db.settings.adminHash) return pw === "admin123";
+  return (await hashPw(pw, db.settings.adminSalt)) === db.settings.adminHash;
+}
+
+function distanceM(a, b, c, d) {
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dA = r(c - a), dO = r(d - b);
+  const h = Math.sin(dA / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dO / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function getPos() {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error("No GPS on this device."));
+    navigator.geolocation.getCurrentPosition(p => res(p.coords),
+      e => rej(new Error("Location error: " + e.message + ". Allow location and try again.")),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+async function getIp() {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+  try { const r = await fetch("https://api.ipify.org?format=json", { signal: c.signal, cache: "no-store" }); return (await r.json()).ip; }
+  finally { clearTimeout(t); }
+}
+
+const recsOn = (date, empId) => db.records.filter(r => r.date === date && (!empId || r.empId === empId)).sort((a, b) => a.time.localeCompare(b.time));
+function summarize(date) {
+  return db.employees.map(e => {
+    const day = recsOn(date, e.id);
+    let mins = 0, pend = null;
+    day.forEach(r => { if (r.type === "in") pend = r.time; else if (pend) { mins += toMin(r.time) - toMin(pend); pend = null; } });
+    const ins = day.filter(r => r.type === "in"), outs = day.filter(r => r.type === "out");
+    const firstIn = ins[0] ? ins[0].time : "", lastOut = outs.length ? outs[outs.length - 1].time : "";
+    const status = !firstIn ? "Absent" : firstIn > db.settings.start ? "Late" : "Present";
+    return { id: e.id, name: e.name, active: e.active, firstIn, lastOut, hours: (mins / 60).toFixed(2), status };
+  });
+}
+const pill = s => `<span class="pill ${s}">${({ Present: "✅", Late: "⏰", Absent: "❌" })[s] || ""} ${s}</span>`;
+
+const TABS = {
+  employee: [["home", "✅ Check in"], ["history", "📅 My history"], ["password", "🔒 Password"]],
+  admin: [["dash", "📊 Dashboard"], ["reports", "🧾 Reports"], ["people", "👥 Employees"], ["settings", "⚙️ Settings"]]
+};
+
+function refreshHeader() {
+  const st = db.settings;
+  $("lOffice").textContent = st.officeName;
+  $("lOutlet").textContent = "Outlet Code " + st.outletCode;
+  $("hTitle").textContent = "🏦 " + st.officeName;
+  if (session) $("hUser").textContent = "Outlet " + st.outletCode + " · " + (session.role === "admin" ? "Admin" : session.name + " (" + session.id + ")");
+}
+function enter() {
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  refreshHeader();
+  go(TABS[session.role][0][0]);
+}
+function go(v) {
+  view = v;
+  const list = TABS[session.role];
+  $("tabs").innerHTML = list.map(([k, l]) => `<button class="${k === v ? "on" : ""}" data-act="tab" data-tab="${k}">${l}</button>`).join("");
+  const R = { home: rEmpHome, history: rEmpHistory, password: rEmpPw, dash: rDash, reports: rReports, people: rPeople, settings: rSettings };
+  $("view").innerHTML = R[v]();
+  if (v === "reports") paintEditor();
+}
+
+/* ---------- EMPLOYEE ---------- */
+function rEmpHome() {
+  const day = recsOn(todayStr(), session.id);
+  const inRec = day.find(r => r.type === "in");
+  return `
+  <div class="card hero">
+    <div>
+      <div class="greet">Hi, ${esc(session.name.split(" ")[0])} 👋</div>
+      <div class="muted">${inRec ? `You checked in at <b>${esc(inRec.time)}</b>` : "You haven't checked in yet today."}</div>
+    </div>
+    <button class="btn bigbtn" data-act="checkin" ${inRec ? "disabled" : ""}>${inRec ? "✅ Checked in" : "✅ Check in"}</button>
+  </div>
+  <div id="cMsg" class="msg"></div>
+  <div class="card"><h2>📌 Today</h2>
+    ${inRec ? `<div class="ri"><span>Check in</span><b>${esc(inRec.time)}</b></div>` : '<p class="muted">No check-in yet today.</p>'}
+  </div>
+  <p class="muted small">Check-in needs your phone's location inside the office area and, if set by admin, the office WiFi.</p>`;
+}
+function rEmpHistory() {
+  const dates = [...new Set(db.records.filter(r => r.empId === session.id && r.type === "in").map(r => r.date))].sort().reverse().slice(0, 30);
+  return `<div class="card"><h2>📅 My last 30 days</h2><div class="tw"><table>
+    <tr><th>Date</th><th>Check-in</th><th>Status</th></tr>
+    ${dates.length ? dates.map(d => { const r = summarize(d).find(x => x.id === session.id); return `<tr><td>${d}</td><td>${esc(r.firstIn || "-")}</td><td>${pill(r.status)}</td></tr>`; }).join("") : '<tr><td colspan="3" class="muted">No check-ins yet.</td></tr>'}
+  </table></div></div>`;
+}
+function rEmpPw() {
+  return `<div class="card" style="max-width:420px"><h2>🔒 Change password</h2>
+    <label>Current password</label><input id="pOld" type="password">
+    <label>New password</label><input id="pNew" type="password">
+    <label>Confirm new password</label><input id="pNew2" type="password">
+    <button class="btn full" data-act="emp-pw">🔄 Update password</button><div id="pMsg" class="msg"></div></div>`;
+}
+
+async function checkIn(btn) {
+  const out = $("cMsg");
+  if (recsOn(todayStr(), session.id).some(r => r.type === "in")) return msg(out, "You have already checked in today.", "bad");
+  btn.disabled = true; msg(out, "Checking your location…", "info");
+  try {
+    if (db.settings.lat === null || db.settings.lng === null) throw new Error("Office location is not set yet. Ask the admin.");
+    const c = await getPos();
+    const dist = Math.round(distanceM(c.latitude, c.longitude, db.settings.lat, db.settings.lng));
+    if (dist > db.settings.radius) throw new Error(`You are ${dist} m from the office. Move within ${db.settings.radius} m to check in.`);
+    let ip = ""; try { ip = await getIp(); } catch (e) {}
+    if (db.settings.ip && ip !== db.settings.ip) throw new Error(`Not on the office WiFi (your IP: ${ip || "unknown"}).`);
+    db.records.push({ id: rand(), empId: session.id, name: session.name, date: todayStr(), time: nowT(), type: "in", dist, ip });
+    save(); go("home");
+    msg($("cMsg"), `Checked in at ${nowT()} · ${dist} m from office.`, "ok");
+  } catch (e) { msg(out, e.message, "bad"); }
+  finally { btn.disabled = false; }
+}
+
+/* ---------- ADMIN ---------- */
+function rDash() {
+  const today = todayStr(), s = summarize(today).filter(x => x.active);
+  const present = s.filter(x => x.status !== "Absent").length, late = s.filter(x => x.status === "Late").length;
+  const label = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return todayStr(d); });
+  const counts = days.map(d => summarize(d).filter(x => x.active && x.status !== "Absent").length);
+  const max = Math.max(1, db.employees.length);
+  return `
+  <div class="greet">📅 Today · ${label}</div>
+  <div class="grid">
+    <div class="stat"><div class="n">${s.length}</div><div class="l">👥 Active employees</div></div>
+    <div class="stat"><div class="n" style="color:var(--ok)">${present}</div><div class="l">✅ Checked in</div></div>
+    <div class="stat"><div class="n" style="color:var(--warn)">${late}</div><div class="l">⏰ Late</div></div>
+    <div class="stat"><div class="n" style="color:var(--bad)">${s.length - present}</div><div class="l">❌ Not checked in</div></div>
+  </div>
+  <div class="card"><h2>📈 Last 7 days · checked in</h2>
+    <div class="bars">${days.map((d, i) => `<div class="bar"><b>${counts[i]}</b><i style="height:${Math.max(4, counts[i] / max * 100)}%"></i>${d.slice(5)}</div>`).join("")}</div>
+  </div>`;
+}
+
+function fmtDate(d) { return new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
+function rangeDates(a, b) {
+  const out = [], end = new Date(b + "T00:00:00");
+  for (let d = new Date(a + "T00:00:00"); d <= end && out.length < 92; d.setDate(d.getDate() + 1)) out.push(todayStr(d));
+  return out;
+}
+function dayTable(rows, date) {
+  return `<div class="tw"><table><tr><th>ID</th><th>Name</th><th>Check-in</th><th>Status</th><th></th></tr>
+    ${rows.map(r => `<tr><td>${esc(r.id)}</td><td>${esc(r.name)}</td><td>${esc(r.firstIn || "-")}</td><td>${pill(r.status)}</td>
+      <td><button class="btn sm" data-act="edit-day" data-emp="${esc(r.id)}" data-date="${date}">${r.firstIn ? "✏️ Edit time" : "✅ Check in"}</button></td></tr>`).join("") || '<tr><td colspan="5" class="muted">No employees.</td></tr>'}
+  </table></div>`;
+}
+function counts(rows) {
+  const p = rows.filter(r => r.status !== "Absent").length, l = rows.filter(r => r.status === "Late").length;
+  return `<span class="small muted">${p} present · ${l} late · ${rows.length - p} absent</span>`;
+}
+function hm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+function empStats(days) {
+  const total = days.length;
+  return db.employees.map(e => {
+    let present = 0, late = 0, early = 0; const mins = [];
+    days.forEach(x => {
+      const r = x.rows.find(y => y.id === e.id);
+      if (r && r.status !== "Absent") {
+        present++;
+        if (r.status === "Late") late++;
+        if (r.firstIn) { mins.push(toMin(r.firstIn)); if (r.firstIn < db.settings.start) early++; }
+      }
+    });
+    const avg = mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : null;
+    return {
+      id: e.id, name: e.name, total, present, late, early, absent: total - present,
+      latePct: present ? Math.round(late / present * 100) : 0,
+      attPct: total ? Math.round(present / total * 100) : 0,
+      avg: avg === null ? "-" : hm(avg), avgMin: avg === null ? 99999 : avg,
+      earliest: mins.length ? hm(Math.min(...mins)) : "-"
+    };
+  });
+}
+function rReports() {
+  let from = store.get("rFrom", todayStr()), to = store.get("rTo", todayStr());
+  if (from > to) to = from;
+  const dates = rangeDates(from, to);
+  const days = dates.map(d => ({ d, rows: summarize(d) }));
+  const st = empStats(days);
+  const tPresent = st.reduce((a, x) => a + x.present, 0), tLate = st.reduce((a, x) => a + x.late, 0);
+  const tEarly = st.reduce((a, x) => a + x.early, 0), tSlots = st.reduce((a, x) => a + x.total, 0);
+  const latePct = tPresent ? Math.round(tLate / tPresent * 100) : 0;
+  const attPct = tSlots ? Math.round(tPresent / tSlots * 100) : 0;
+  const top = (cmp, filt) => st.filter(filt).sort(cmp).slice(0, 3);
+  const mostLate = top((a, b) => b.late - a.late || b.latePct - a.latePct, x => x.late > 0);
+  const earlyBirds = top((a, b) => b.early - a.early || a.avgMin - b.avgMin, x => x.early > 0);
+  const mostAbsent = top((a, b) => b.absent - a.absent, x => x.absent > 0);
+  const list = (arr, fn) => arr.length
+    ? arr.map((x, i) => `<div class="ri"><span><b>${i + 1}. ${esc(x.name)}</b> <span class="muted small">${esc(x.id)}</span></span><span>${fn(x)}</span></div>`).join("")
+    : '<p class="muted">Nobody in this category.</p>';
+  const recs = db.records.filter(r => r.date >= from && r.date <= to).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  return `
+  <div class="card">
+    <div class="row">
+      <div><label for="rFrom">📅 From</label><input type="date" id="rFrom" value="${from}"></div>
+      <div><label for="rTo">📅 To</label><input type="date" id="rTo" value="${to}"></div>
+    </div>
+    <div class="row" style="margin-top:12px;gap:8px">
+      <button class="btn sm" data-act="preset" data-p="today">📆 Today</button>
+      <button class="btn sm" data-act="preset" data-p="week">🗓️ Last 7 days</button>
+      <button class="btn sm" data-act="preset" data-p="month">🗒️ This month</button>
+      <span style="flex:1"></span>
+      <button class="btn" data-act="share-img">📤 Share as image</button>
+      <button class="btn sm" data-act="csv">📄 CSV</button>
+    </div>
+  </div>
+  <div class="card"><h2>📋 Overall · ${dates.length} day${dates.length > 1 ? "s" : ""}</h2>
+    <div class="grid">
+      <div class="stat"><div class="n">${db.employees.length}</div><div class="l">👥 Employees</div></div>
+      <div class="stat"><div class="n" style="color:var(--ok)">${tPresent}</div><div class="l">✅ Check-ins</div></div>
+      <div class="stat"><div class="n" style="color:var(--warn)">${tLate}</div><div class="l">⏰ Late days</div></div>
+      <div class="stat"><div class="n" style="color:var(--warn)">${latePct}%</div><div class="l">📉 Late rate</div></div>
+      <div class="stat"><div class="n" style="color:var(--ok)">${tEarly}</div><div class="l">🌅 Early arrivals</div></div>
+      <div class="stat"><div class="n">${attPct}%</div><div class="l">📈 Attendance</div></div>
+    </div>
+    <p class="muted small">Late rate = late days ÷ days attended. Early = checked in before office start time (${esc(db.settings.start)}). Attendance = days attended ÷ working days.</p>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="card"><h2>⏰ Most late</h2>${list(mostLate, x => `${x.late} day${x.late > 1 ? "s" : ""} · ${x.latePct}%`)}</div>
+    <div class="card"><h2>🌅 Early / punctual</h2>${list(earlyBirds, x => `${x.early} early · avg ${x.avg}`)}</div>
+    <div class="card"><h2>❌ Most absent</h2>${list(mostAbsent, x => `${x.absent} day${x.absent > 1 ? "s" : ""} absent`)}</div>
+  </div>
+  <div class="card"><h2>📊 Full details</h2><div class="tw"><table>
+    <tr><th>ID</th><th>Name</th><th>Days</th><th>Present</th><th>Late</th><th>Late %</th><th>Early</th><th>Absent</th><th>Attend %</th><th>Avg in</th><th>Earliest</th></tr>
+    ${st.map(x => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${x.total}</td><td>${x.present}</td><td>${x.late}</td><td>${x.latePct}%</td><td>${x.early}</td><td>${x.absent}</td><td>${x.attPct}%</td><td>${x.avg}</td><td>${x.earliest}</td></tr>`).join("") || '<tr><td colspan="11" class="muted">No employees.</td></tr>'}
+  </table></div></div>
+  ${days.slice().reverse().map(x => `<div class="card"><div class="hero"><h2>📅 ${fmtDate(x.d)}</h2>${counts(x.rows)}</div>${dayTable(x.rows, x.d)}</div>`).join("")}
+  <div class="card"><div class="hero"><h2>🕒 Check-ins in this range</h2></div>
+    ${recs.length ? recs.slice(0, 300).map(r => `<div class="ri"><span><b>${esc(r.date)} ${esc(r.time)}</b> · ${esc(r.empId)} ${esc(r.name)}</span>
+      <span><button class="btn sm" data-act="edit-rec" data-id="${r.id}">✏️ Edit</button> <button class="btn sm" data-act="del-rec" data-id="${r.id}">🗑️ Delete</button></span></div>`).join("") : '<p class="muted">No check-ins in this range.</p>'}
+  </div>
+  <div id="editor"></div>`;
+}
+
+function paintEditor() {
+  const el = $("editor"); if (!el || editId === null) return;
+  const r = editId ? db.records.find(x => x.id === editId) : null;
+  const date = r ? r.date : (presetDate || store.get("rFrom", todayStr()));
+  el.innerHTML = `<div class="card"><h2>${r ? "✏️ Edit check-in" : "➕ Add check-in"}</h2>
+    <div class="row">
+      <div><label for="eEmp">👤 Employee</label><select id="eEmp">${db.employees.map(e => `<option value="${esc(e.id)}" ${(r ? r.empId : presetEmp) === e.id ? "selected" : ""}>${esc(e.id)} · ${esc(e.name)}</option>`).join("")}</select></div>
+      <div><label for="eDate">📅 Date</label><input type="date" id="eDate" value="${date}"></div>
+      <div><label for="eTime">🕒 Time</label><input type="time" id="eTime" value="${r ? r.time : nowT()}"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn" data-act="save-rec">💾 Save</button><button class="btn sm" data-act="cancel-rec">✖️ Cancel</button></div>
+    <div id="eMsg" class="msg"></div></div>`;
+  presetEmp = null; presetDate = null;
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function rPeople() {
+  const row = e => {
+    const id = esc(e.id);
+    if (empEdit === e.id) return `<tr><td colspan="4"><div class="row">
+      <div><label>🆔 ID</label><input id="eid_${id}" value="${id}"></div>
+      <div><label>👤 Name</label><input id="ename_${id}" value="${esc(e.name)}"></div>
+      <div><label>🔒 New password (optional)</label><input id="epw_${id}" type="text" placeholder="Leave blank to keep"></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn" data-act="save-emp" data-id="${id}">💾 Save changes</button><button class="btn sm" data-act="cancel-emp">✖️ Cancel</button></div></td></tr>`;
+    return `<tr><td>${id}</td><td>${esc(e.name)}</td><td>${e.active ? pill("Present") : pill("Absent")}</td>
+      <td><button class="btn sm" data-act="admin-checkin" data-id="${id}">✅ Check in</button>
+      <button class="btn sm" data-act="edit-emp" data-id="${id}">✏️ Edit</button>
+      <button class="btn sm" data-act="toggle-emp" data-id="${id}">${e.active ? "⏸️ Disable" : "▶️ Enable"}</button>
+      <button class="btn sm danger" data-act="del-emp" data-id="${id}">🗑️ Remove</button></td></tr>`;
+  };
+  return `
+  <div class="card"><h2>➕ Add employee</h2>
+    <div class="row"><div><label>🆔 Employee ID</label><input id="nId" placeholder="e.g. E001"></div><div><label>👤 Full name</label><input id="nName" placeholder="Full name"></div><div><label>🔒 Initial password</label><input id="nPw" type="text" placeholder="At least 4 characters"></div></div>
+    <button class="btn full" data-act="add-emp">➕ Add employee</button><div id="nMsg" class="msg"></div></div>
+  <div class="card"><h2>👥 Employees</h2><div class="tw"><table>
+    <tr><th>ID</th><th>Name</th><th>Status</th><th>Actions</th></tr>
+    ${db.employees.map(row).join("") || '<tr><td colspan="4" class="muted">No employees yet.</td></tr>'}
+  </table></div><p class="muted small">Remove deletes the employee and their check-in records. Tap Remove twice to confirm.</p></div>`;
+}
+
+function rSettings() {
+  const s = db.settings;
+  return `
+  <div class="card"><h2>🏢 Office details</h2>
+    <label>🏢 Office name</label><input id="sName" value="${esc(s.officeName)}">
+    <label>🔢 Outlet code</label><input id="sOutlet" value="${esc(s.outletCode)}">
+    <div class="row" style="margin-top:12px"><button class="btn" data-act="save-office">💾 Save office details</button></div><div id="oMsg" class="msg"></div></div>
+  <div class="card"><h2>📍 Office location and WiFi</h2>
+    <div class="row"><div><label>🌐 Latitude</label><input id="sLat" value="${s.lat ?? ""}"></div><div><label>🌐 Longitude</label><input id="sLng" value="${s.lng ?? ""}"></div></div>
+    <div class="row"><div><label>📏 Radius (m)</label><input id="sRad" type="number" value="${s.radius}"></div><div><label>⏰ Office start time</label><input id="sStart" type="time" value="${s.start}"></div></div>
+    <label>📶 Office public IP (optional)</label><input id="sIp" value="${esc(s.ip)}" placeholder="e.g. 203.0.113.25">
+    <div class="row" style="margin-top:12px"><button class="btn sm" data-act="use-loc">📍 Use my location</button><button class="btn" data-act="save-settings">💾 Save settings</button></div>
+    <div id="sMsg" class="msg"></div></div>
+  <div class="card"><h2>🔐 Admin password</h2>
+    <label>🔑 New admin password</label><input id="aPw" type="password">
+    <label>✔️ Confirm</label><input id="aPw2" type="password">
+    <button class="btn full" data-act="admin-pw">🔄 Update admin password</button><div id="aMsg" class="msg"></div></div>`;
+}
+
+function rr(g, x, y, w, h, r, fill) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = fill; g.fill();
+}
+async function shareImage() {
+  const from = store.get("rFrom", todayStr()), to = store.get("rTo", todayStr());
+  const dates = rangeDates(from, to), single = dates.length === 1;
+  const days = dates.map(d => ({ d, rows: summarize(d) }));
+  const st = empStats(days);
+  const tPresent = st.reduce((a, x) => a + x.present, 0), tLate = st.reduce((a, x) => a + x.late, 0);
+  const tEarly = st.reduce((a, x) => a + x.early, 0), tSlots = st.reduce((a, x) => a + x.total, 0);
+  const latePct = tPresent ? Math.round(tLate / tPresent * 100) : 0, attPct = tSlots ? Math.round(tPresent / tSlots * 100) : 0;
+  const top = (cmp, filt) => st.filter(filt).sort(cmp).slice(0, 3);
+  const mostLate = top((a, b) => b.late - a.late || b.latePct - a.latePct, x => x.late > 0);
+  const earlyBirds = top((a, b) => b.early - a.early || a.avgMin - b.avgMin, x => x.early > 0);
+  const mostAbsent = top((a, b) => b.absent - a.absent, x => x.absent > 0);
+  const col = { Present: "#059669", Late: "#d97706", Absent: "#dc2626" };
+  const W = 900, PH = 1600, pages = [];
+  let pg = null, y = 0;
+  const trunc = (s, n) => String(s).length > n ? String(s).slice(0, n - 1) + "…" : String(s);
+  const newPage = () => {
+    const c = document.createElement("canvas"); c.width = W; c.height = PH;
+    const g = c.getContext("2d"); g.fillStyle = "#eef6f5"; g.fillRect(0, 0, W, PH);
+    pages.push({ c, g }); pg = pages[pages.length - 1]; y = 0;
+    if (pages.length > 1) {
+      pg.g.fillStyle = "#0b5d5a"; pg.g.fillRect(0, 0, W, 56);
+      pg.g.fillStyle = "#ffffff"; pg.g.font = "bold 20px system-ui, sans-serif";
+      pg.g.fillText(db.settings.officeName + " · " + from + (single ? "" : " to " + to) + " (continued)", 30, 36);
+      y = 76;
+    }
+  };
+  const need = h => { if (!pg || y + h > PH - 40) newPage(); };
+  const txt = (s, x, yy, size, color, bold) => { pg.g.fillStyle = color || "#111827"; pg.g.font = (bold ? "bold " : "") + size + "px system-ui, sans-serif"; pg.g.fillText(String(s), x, yy); };
+  const card = (x, yy, w, h, fill) => rr(pg.g, x, yy, w, h, 12, fill || "#ffffff");
+  const sec = t => { need(50); txt(t, 30, y + 24, 20, "#0b5d5a", true); y += 40; };
+  const table = (cols, rows) => {
+    const head = () => { need(34); card(30, y, 840, 28, "#dfeeea"); cols.forEach(c => txt(c[0], c[1], y + 19, 13, "#0b5d5a", true)); y += 32; };
+    head();
+    rows.forEach(row => {
+      const before = pg; need(34); if (pg !== before) head();
+      card(30, y, 840, 28, "#ffffff");
+      row.forEach((cell, i) => { const o = typeof cell === "object" ? cell : { v: cell }; txt(o.v, cols[i][1], y + 19, 13, o.c || "#111827"); });
+      y += 32;
+    });
+    y += 12;
+  };
+
+  // Header
+  need(250);
+  const gr = pg.g.createLinearGradient(0, 0, W, 230); gr.addColorStop(0, "#0b5d5a"); gr.addColorStop(1, "#1a8c82");
+  pg.g.fillStyle = gr; pg.g.fillRect(0, 0, W, 230);
+  txt(db.settings.officeName, 40, 58, 30, "#ffffff", true);
+  txt("Outlet Code " + db.settings.outletCode + "  ·  Attendance Report", 40, 92, 18, "#d1fae5");
+  txt(single ? fmtDate(from) : fmtDate(from) + "  –  " + fmtDate(to) + "  (" + dates.length + " days)", 40, 120, 18, "#d1fae5");
+  y = 250;
+
+  // Overall
+  sec("Overall");
+  need(160);
+  [["Employees", db.employees.length, "#0b5d5a"], ["Check-ins", tPresent, "#059669"], ["Late days", tLate, "#d97706"],
+   ["Late rate", latePct + "%", "#d97706"], ["Early arrivals", tEarly, "#059669"], ["Attendance", attPct + "%", "#0b5d5a"]]
+    .forEach((it, i) => {
+      const cx = 30 + (i % 3) * 292, cy = y + Math.floor(i / 3) * 80;
+      card(cx, cy, 280, 68); txt(it[1], cx + 18, cy + 34, 24, it[2], true); txt(it[0], cx + 18, cy + 57, 14, "#6b7280");
+    });
+  y += 160;
+
+  // Highlights
+  sec("Highlights");
+  need(186);
+  [["Most late", mostLate, x => `${x.late} late · ${x.latePct}% rate`],
+   ["Early / punctual", earlyBirds, x => `${x.early} early · avg ${x.avg}`],
+   ["Most absent", mostAbsent, x => `${x.absent} absent day(s)`]]
+    .forEach(([t, arr, fn], i) => {
+      const bx = 30 + i * 292;
+      card(bx, y, 280, 170); txt(t, bx + 16, y + 32, 17, "#0b5d5a", true);
+      if (!arr.length) txt("Nobody", bx + 16, y + 64, 14, "#6b7280");
+      arr.forEach((x, j) => { const ny = y + 64 + j * 34; txt(trunc(x.name, 20), bx + 16, ny, 15, "#111827", true); txt(fn(x), bx + 16, ny + 16, 13, "#6b7280"); });
+    });
+  y += 186;
+
+  // Full details
+  sec("Full details");
+  table([["ID", 40], ["Name", 100], ["Days", 270], ["Present", 330], ["Late", 400], ["Late %", 455], ["Early", 520], ["Absent", 580], ["Att %", 650], ["Avg in", 715], ["Earliest", 790]],
+    st.map(x => [x.id, trunc(x.name, 16), x.total, x.present, x.late, x.latePct + "%", x.early, x.absent, x.attPct + "%", x.avg, x.earliest]));
+
+  // Day by day
+  sec("Day by day");
+  const dayCols = [["ID", 40], ["Name", 100], ["Check-in", 480], ["Status", 640]];
+  days.forEach(x => {
+    const p = x.rows.filter(r => r.status !== "Absent").length, l = x.rows.filter(r => r.status === "Late").length;
+    need(90);
+    txt(fmtDate(x.d), 30, y + 20, 18, "#0b5d5a", true);
+    txt(`${p} present · ${l} late · ${x.rows.length - p} absent`, 30, y + 42, 13, "#6b7280");
+    y += 54;
+    table(dayCols, x.rows.map(r => [r.id, trunc(r.name, 22), r.firstIn || "-", { v: r.status, c: col[r.status] }]));
+  });
+  need(40); txt("Generated " + new Date().toLocaleString(), 30, y + 20, 13, "#6b7280");
+
+  // Export pages
+  const blobs = await Promise.all(pages.map(p => new Promise(res => p.c.toBlob(res, "image/png"))));
+  const base = `attendance-${from}${single ? "" : "-to-" + to}`;
+  const files = blobs.map((b, i) => new File([b], pages.length > 1 ? `${base}-${i + 1}.png` : `${base}.png`, { type: "image/png" }));
+  const title = db.settings.officeName + " " + from;
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files, title }); } catch (e) {}
+    return;
+  }
+  for (const f of files) {
+    const url = URL.createObjectURL(f);
+    const a = document.createElement("a"); a.href = url; a.download = f.name; a.click();
+    await new Promise(r => setTimeout(r, 500));
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+}
+
+/* ---------- ACTIONS ---------- */
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  try {
+    if (a === "login") {
+      const uid = $("lId").value.trim().toUpperCase(), pw = $("lPw").value;
+      if (uid === "ADMIN") {
+        if (!(await checkAdmin(pw))) return msg($("lMsg"), "Wrong admin password.", "bad");
+        session = { role: "admin", id: "ADMIN", name: "Administrator" };
+      } else {
+        const emp = db.employees.find(x => x.id.toUpperCase() === uid);
+        if (!emp || !emp.active || (await hashPw(pw, emp.salt)) !== emp.hash) return msg($("lMsg"), "ID or password is wrong, or account is disabled.", "bad");
+        session = { role: "employee", id: emp.id, name: emp.name };
+      }
+      $("lPw").value = ""; enter();
+    }
+    if (a === "logout") { session = null; editId = null; $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("lMsg").className = "msg"; }
+    if (a === "tab") { editId = null; go(b.dataset.tab); }
+    if (a === "checkin") await checkIn(b);
+    if (a === "emp-pw") {
+      const o = $("pOld").value, n = $("pNew").value, n2 = $("pNew2").value;
+      const emp = db.employees.find(x => x.id === session.id);
+      if ((await hashPw(o, emp.salt)) !== emp.hash) return msg($("pMsg"), "Current password is wrong.", "bad");
+      if (n.length < 4) return msg($("pMsg"), "Use at least 4 characters.", "bad");
+      if (n !== n2) return msg($("pMsg"), "New passwords do not match.", "bad");
+      emp.salt = rand(); emp.hash = await hashPw(n, emp.salt); save();
+      msg($("pMsg"), "Password updated.", "ok");
+    }
+    if (a === "rdate-input") { store.set("rDate", b.value); editId = null; go("reports"); }
+    if (a === "csv") {
+      const from = store.get("rFrom", todayStr()), to = store.get("rTo", todayStr());
+      const lines = ["Date,ID,Name,Check-in,Status"];
+      rangeDates(from, to).forEach(d => summarize(d).forEach(r => lines.push([d, r.id, r.name, r.firstIn, r.status].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))));
+      lines.push("", "ID,Name,Days,Present,Late,Late %,Early,Absent,Attend %,Avg in,Earliest");
+      const dd = rangeDates(from, to).map(d => ({ d, rows: summarize(d) }));
+      empStats(dd).forEach(x => lines.push([x.id, x.name, x.total, x.present, x.late, x.latePct + "%", x.early, x.absent, x.attPct + "%", x.avg, x.earliest].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")));
+      const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+      const link = document.createElement("a"); link.href = url; link.download = `attendance-${from}-to-${to}.csv`; link.click();
+    }
+    if (a === "preset") {
+      const now = new Date(), p = b.dataset.p;
+      let f = todayStr(now);
+      if (p === "week") { const x = new Date(); x.setDate(x.getDate() - 6); f = todayStr(x); }
+      if (p === "month") f = todayStr(new Date(now.getFullYear(), now.getMonth(), 1));
+      store.set("rFrom", f); store.set("rTo", todayStr(now)); editId = null; go("reports");
+    }
+    if (a === "save-office") {
+      db.settings.officeName = $("sName").value.trim() || db.settings.officeName;
+      db.settings.outletCode = $("sOutlet").value.trim() || db.settings.outletCode;
+      save(); refreshHeader(); msg($("oMsg"), "Office details saved.", "ok");
+    }
+    if (a === "edit-emp") { empEdit = id; go("people"); }
+    if (a === "cancel-emp") { empEdit = null; go("people"); }
+    if (a === "save-emp") {
+      const old = db.employees.find(x => x.id === id);
+      const nid = $("eid_" + id).value.trim().toUpperCase(), name = $("ename_" + id).value.trim(), pw = $("epw_" + id).value;
+      if (!nid || !name) return msg($("nMsg"), "ID and name are required.", "bad");
+      if (nid === "ADMIN" || db.employees.some(x => x !== old && x.id === nid)) return msg($("nMsg"), "That ID is already used.", "bad");
+      if (pw && pw.length < 4) return msg($("nMsg"), "New password must be at least 4 characters.", "bad");
+      if (pw) { old.salt = rand(); old.hash = await hashPw(pw, old.salt); }
+      db.records.forEach(r => { if (r.empId === id) { r.empId = nid; r.name = name; } });
+      old.id = nid; old.name = name; empEdit = null; save(); go("people");
+      msg($("nMsg"), `Saved ${name}.`, "ok");
+    }
+    if (a === "del-emp") {
+      if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again"; return; }
+      const emp = db.employees.find(x => x.id === id);
+      db.employees = db.employees.filter(x => x.id !== id);
+      db.records = db.records.filter(r => r.empId !== id);
+      save(); go("people"); msg($("nMsg"), `Removed ${emp ? emp.name : id}.`, "ok");
+    }
+    if (a === "edit-day") {
+      const rec = db.records.find(x => x.empId === b.dataset.emp && x.date === b.dataset.date && x.type === "in");
+      if (rec) editId = rec.id;
+      else { editId = ""; presetEmp = b.dataset.emp; presetDate = b.dataset.date; }
+      go("reports");
+    }
+    if (a === "admin-checkin") {
+      const emp = db.employees.find(x => x.id === id);
+      if (!emp) return;
+      if (recsOn(todayStr(), id).some(r => r.type === "in")) return msg($("nMsg"), `${emp.name} is already checked in today.`, "bad");
+      db.records.push({ id: rand(), empId: id, name: emp.name, date: todayStr(), time: nowT(), type: "in", dist: null, ip: "admin" });
+      save(); go("people"); msg($("nMsg"), `Checked in ${emp.name} at ${nowT()}.`, "ok");
+    }
+    if (a === "share-img") await shareImage();
+    if (a === "new-rec") { editId = ""; go("reports"); }
+    if (a === "edit-rec") { editId = id; go("reports"); }
+    if (a === "cancel-rec") { editId = null; go("reports"); }
+    if (a === "save-rec") {
+      const emp = db.employees.find(x => x.id === $("eEmp").value);
+      const time = $("eTime").value, date = $("eDate").value;
+      if (!time || !date || !emp) return msg($("eMsg"), "Fill in employee, date and time.", "bad");
+      if (editId) Object.assign(db.records.find(r => r.id === editId), { empId: emp.id, name: emp.name, date, time, type: "in" });
+      else db.records.push({ id: rand(), empId: emp.id, name: emp.name, date, time, type: "in", dist: null, ip: "admin" });
+      save(); editId = null; go("reports");
+    }
+    if (a === "del-rec") {
+      if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again"; return; }
+      db.records = db.records.filter(r => r.id !== id); save(); go("reports");
+    }
+    if (a === "add-emp") {
+      const eid = $("nId").value.trim().toUpperCase(), name = $("nName").value.trim(), pw = $("nPw").value;
+      if (!eid || !name || pw.length < 4) return msg($("nMsg"), "Enter ID, name and a password of at least 4 characters.", "bad");
+      if (eid === "ADMIN" || db.employees.some(x => x.id === eid)) return msg($("nMsg"), "That ID is already used.", "bad");
+      const salt = rand();
+      db.employees.push({ id: eid, name, active: true, salt, hash: await hashPw(pw, salt) });
+      db.employees.sort((x, y) => x.id.localeCompare(y.id)); save(); go("people");
+      msg($("nMsg"), `Added ${name}.`, "ok");
+    }
+    if (a === "reset-pw") {
+      const pw = $("pw_" + id).value; const emp = db.employees.find(x => x.id === id);
+      if (pw.length < 4) return msg($("nMsg"), "Enter a new password (4+ characters) in that row first.", "bad");
+      emp.salt = rand(); emp.hash = await hashPw(pw, emp.salt); save(); go("people");
+      msg($("nMsg"), `Password reset for ${emp.name}.`, "ok");
+    }
+    if (a === "toggle-emp") { const emp = db.employees.find(x => x.id === id); emp.active = !emp.active; save(); go("people"); }
+    if (a === "use-loc") {
+      const c = await getPos();
+      $("sLat").value = c.latitude.toFixed(6); $("sLng").value = c.longitude.toFixed(6);
+      msg($("sMsg"), "Location filled in. Press Save settings.", "info");
+    }
+    if (a === "save-settings") {
+      const lat = parseFloat($("sLat").value), lng = parseFloat($("sLng").value), rad = parseInt($("sRad").value, 10);
+      if (isNaN(lat) || isNaN(lng)) return msg($("sMsg"), "Enter a valid latitude and longitude.", "bad");
+      if (!(rad >= 10)) return msg($("sMsg"), "Radius must be at least 10 m.", "bad");
+      Object.assign(db.settings, { lat, lng, radius: rad, ip: $("sIp").value.trim(), start: $("sStart").value || "09:00" });
+      save(); msg($("sMsg"), "Settings saved.", "ok");
+    }
+    if (a === "admin-pw") {
+      const p = $("aPw").value, p2 = $("aPw2").value;
+      if (p.length < 6) return msg($("aMsg"), "Use at least 6 characters.", "bad");
+      if (p !== p2) return msg($("aMsg"), "Passwords do not match.", "bad");
+      db.settings.adminSalt = rand(); db.settings.adminHash = await hashPw(p, db.settings.adminSalt); save();
+      msg($("aMsg"), "Admin password updated.", "ok");
+    }
+  } catch (err) {
+    const target = $("cMsg") || $("sMsg") || $("lMsg") || $("nMsg") || $("eMsg");
+    if (target) msg(target, err.message || "Something went wrong.", "bad");
+  }
+});
+$("app").addEventListener("change", e => {
+  if (e.target.id !== "rFrom" && e.target.id !== "rTo") return;
+  store.set(e.target.id === "rFrom" ? "rFrom" : "rTo", e.target.value);
+  if (store.get("rFrom", "") > store.get("rTo", "")) store.set(e.target.id === "rFrom" ? "rTo" : "rFrom", e.target.value);
+  editId = null; go("reports");
+});
+refreshHeader();
+$("login").addEventListener("keydown", e => { if (e.key === "Enter") document.querySelector('#login [data-act="login"]').click(); });
+</script>
+</body>
+</html>
